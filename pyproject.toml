@@ -4,10 +4,28 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "braxis"
-version = "1.3.0"
+version = "3.0.5"
 description = "Auto-generate AI agent context files"
 readme = "README.md"
 requires-python = ">=3.8"
+license = {text = "MIT"}
+authors = [{name = "Jayakrishna Ichapurapu"}]
+classifiers = [
+    "Programming Language :: Python :: 3",
+    "License :: OSI Approved :: MIT License",
+    "Operating System :: OS Independent",
+    "Environment :: Console",
+    "Intended Audience :: Developers",
+]
+
+[project.urls]
+Homepage = "https://github.com/jaykrishna316/braxis"
+
+[project.scripts]
+braxis = "braxis:main"
+
+[tool.setuptools]
+py-modules = ["braxis", "framework_detector"]
 
 [tool.ruff]
 line-length = 100
