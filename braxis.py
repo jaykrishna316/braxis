@@ -6,15 +6,16 @@
 Braxis - Auto-generate AI agent context files.
 Keep AGENTS.md, CLAUDE.md, .cursorrules, and .agentic-config.json in sync with your codebase.
 """
+import argparse
+import hashlib
+import json
 import os
 import sys
-import json
-import argparse
 import tempfile
-from pathlib import Path
 from collections import defaultdict
 from datetime import datetime
-import hashlib
+from typing import Any, Dict, List, Optional, Union
+from pathlib import Path
 
 
 class BraxisAnalyzer:
@@ -87,34 +88,34 @@ class BraxisAnalyzer:
     ]
     CONFIG_FILES = ['.env', '.env.example', 'config.json', 'settings.py', 'config.yaml']
 
-    def __init__(self, project_path='.'):
+    def __init__(self, project_path: Union[str, Path] = '.') -> None:
         self.project_path = self._validate_project_path(project_path)
-        self.files = []
-        self.languages = defaultdict(int)
-        self.test_files = []
-        self.config_files = []
-        self.build_files = []
-        self.conventions = defaultdict(int)
-        self.critical_files = []
-        self.score_breakdown = {}
+        self.files: List[Path] = []
+        self.languages: Dict[str, int] = defaultdict(int)
+        self.test_files: List[Path] = []
+        self.config_files: List[Path] = []
+        self.build_files: List[Path] = []
+        self.conventions: Dict[str, Any] = defaultdict(int)
+        self.critical_files: List[Path] = []
+        self.score_breakdown: Dict[str, Any] = {}
         self.tier = "Not Ready"
         # Contributing guide detection
-        self.contributing_guide = {'exists': False, 'path': None, 'content': None}
+        self.contributing_guide: Dict[str, Any] = {'exists': False, 'path': None, 'content': None}
         # v1.1 features
-        self.monorepo_type = None
-        self.monorepo_subsystems = []
-        self.mcp_servers = []
+        self.monorepo_type: Optional[str] = None
+        self.monorepo_subsystems: List[Dict[str, Any]] = []
+        self.mcp_servers: List[Dict[str, Any]] = []
         # v2.1 features: Domain detection
-        self.detected_domain = None
-        self.domain_keywords = []
-        self.agent_patterns = []
-        self.ecommerce_patterns = []
-        self.ml_patterns = []
+        self.detected_domain: Optional[str] = None
+        self.domain_keywords: List[str] = []
+        self.agent_patterns: List[str] = []
+        self.ecommerce_patterns: List[str] = []
+        self.ml_patterns: List[str] = []
         # v2.2 features: Framework detection
-        self.frameworks = {}
+        self.frameworks: Dict[str, Any] = {}
         self.framework_detection_depth = 2  # 0=fast, 1=balanced, 2=deep (default)
 
-    def _validate_project_path(self, project_path):
+    def _validate_project_path(self, project_path: Union[str, Path]) -> Path:
         """Validate and normalize project path."""
         if not project_path:
             raise ValueError("Project path cannot be empty")
@@ -125,19 +126,19 @@ class BraxisAnalyzer:
             raise NotADirectoryError(f"Project path is not a directory: {project_path}")
         return path
 
-    def _get_project_hash(self):
+    def _get_project_hash(self) -> str:
         """Generate unique hash for project for tracking."""
         project_str = str(self.project_path).encode()
         return hashlib.md5(project_str).hexdigest()[:8]
 
-    def _get_history_file(self):
+    def _get_history_file(self) -> Path:
         """Get path to score history file."""
         home = Path.home()
         history_dir = home / '.braxis' / 'history'
         history_dir.mkdir(parents=True, exist_ok=True)
         return history_dir / f"scores_{self._get_project_hash()}.json"
 
-    def _save_score_to_history(self):
+    def _save_score_to_history(self) -> None:
         """Save current score to history."""
         history_file = self._get_history_file()
         history = []
@@ -145,7 +146,7 @@ class BraxisAnalyzer:
         if history_file.exists():
             try:
                 history = json.loads(history_file.read_text())
-            except (json.JSONDecodeError, IOError):
+            except (OSError, json.JSONDecodeError):
                 history = []
 
         history.append({
@@ -157,19 +158,19 @@ class BraxisAnalyzer:
 
         history_file.write_text(json.dumps(history, indent=2))
 
-    def get_score_history(self, limit=None):
+    def get_score_history(self, limit: Optional[int] = None) -> List[Dict[str, Any]]:
         """Get score history for this project."""
         history_file = self._get_history_file()
         if not history_file.exists():
             return []
 
         try:
-            history = json.loads(history_file.read_text())
+            history: List[Dict[str, Any]] = json.loads(history_file.read_text())
             return history[-limit:] if limit else history
-        except (json.JSONDecodeError, IOError):
+        except (OSError, json.JSONDecodeError):
             return []
 
-    def show_score_trends(self):
+    def show_score_trends(self) -> None:
         """Show score trends over time."""
         history = self.get_score_history()
         if not history:
@@ -195,7 +196,7 @@ class BraxisAnalyzer:
 
         print(f"\n{'='*60}\n")
 
-    def analyze(self):
+    def analyze(self) -> None:
         """Analyze the project."""
         self._scan_files()
         self._detect_languages()
@@ -222,7 +223,7 @@ class BraxisAnalyzer:
         self.detected_domain = self._detect_project_domain()
         self._calculate_score()
 
-    def _scan_files(self):
+    def _scan_files(self) -> None:
         """Scan all files in project."""
         ignore_dirs = {'.git', '.venv', 'node_modules', '__pycache__', 'dist', 'build', '.idea', '.vscode'}
         for root, dirs, files in os.walk(self.project_path):
@@ -237,7 +238,7 @@ class BraxisAnalyzer:
                 if file in self.BUILD_FILES:
                     self.build_files.append(file_path)
 
-    def _detect_languages(self):
+    def _detect_languages(self) -> None:
         """Detect languages used in project."""
         for file_path in self.files:
             ext = file_path.suffix.lower()
@@ -246,14 +247,14 @@ class BraxisAnalyzer:
                     self.languages[lang] += 1
                     break
 
-    def _get_primary_language(self):
+    def _get_primary_language(self) -> Optional[str]:
         """Get primary language for the project."""
         if not self.languages:
             return None
         # Return language with most files
         return max(self.languages.items(), key=lambda x: x[1])[0]
 
-    def _detect_build_system(self):
+    def _detect_build_system(self) -> None:
         """v2.4: Comprehensive build system detection - NO GUESSING.
 
         Detects build systems by checking explicit file signatures.
@@ -330,7 +331,7 @@ class BraxisAnalyzer:
                                 if system.lower() in content or f"[tool.{system.lower()}]" in content:
                                     detected_systems.append(f"Python ({system})")
                                     break
-                            except (IOError, UnicodeDecodeError):
+                            except (OSError, UnicodeDecodeError):
                                 pass
                     else:
                         detected_systems.append(system)
@@ -364,7 +365,7 @@ class BraxisAnalyzer:
             # NO GUESSING - if we can't detect it, say so
             self.build_system = "Not detected"
 
-    def _detect_test_framework(self):
+    def _detect_test_framework(self) -> None:
         """Detect test framework, language-aware with better edge case handling."""
         test_frameworks = set()
         primary_lang = self._get_primary_language()
@@ -387,7 +388,7 @@ class BraxisAnalyzer:
                     elif 'unittest' in content.lower():
                         test_frameworks.add('unittest')
                         framework_found = True
-                except (IOError, UnicodeDecodeError):
+                except (OSError, UnicodeDecodeError):
                     pass
 
             # 2. Check setup.cfg
@@ -398,7 +399,7 @@ class BraxisAnalyzer:
                     if 'pytest' in content.lower():
                         test_frameworks.add('pytest')
                         framework_found = True
-                except (IOError, UnicodeDecodeError):
+                except (OSError, UnicodeDecodeError):
                     pass
 
             # 3. Check test files for imports
@@ -414,7 +415,7 @@ class BraxisAnalyzer:
                             test_frameworks.add('unittest')
                             framework_found = True
                             break
-                    except (IOError, UnicodeDecodeError):
+                    except (OSError, UnicodeDecodeError):
                         pass
 
             # 4. Default to pytest if Python has tests
@@ -433,7 +434,7 @@ class BraxisAnalyzer:
                         test_frameworks.add('Mocha')
                     elif 'vitest' in content.lower():
                         test_frameworks.add('Vitest')
-                except (IOError, UnicodeDecodeError):
+                except (OSError, UnicodeDecodeError):
                     pass
 
             if not test_frameworks and self.test_files:
@@ -460,7 +461,7 @@ class BraxisAnalyzer:
                         content = pom.read_text()
                         if 'testng' in content.lower():
                             test_frameworks.add('TestNG')
-                except (IOError, UnicodeDecodeError):
+                except (OSError, UnicodeDecodeError):
                     pass
 
         elif primary_lang == "cpp":
@@ -489,14 +490,14 @@ class BraxisAnalyzer:
         # If still nothing found, add placeholder (but prefer actual detection)
         if not test_frameworks:
             if self.test_files:
-                test_frameworks.add(f"{primary_lang.capitalize()} tests")
+                test_frameworks.add(f"{(primary_lang or 'project').capitalize()} tests")
             else:
                 # Only add "None detected" if there are truly no test files
                 test_frameworks.add("None detected")
 
         self.test_frameworks = test_frameworks
 
-    def _detect_frameworks(self):
+    def _detect_frameworks(self) -> None:
         """Detect frameworks using AST-based analysis."""
         try:
             from framework_detector import FrameworkDetector, JavaScriptFrameworkDetector
@@ -518,12 +519,12 @@ class BraxisAnalyzer:
 
         elif primary_lang in ['javascript', 'typescript']:
             try:
-                detector = JavaScriptFrameworkDetector(str(self.project_path))
-                self.frameworks = detector.detect_frameworks()
+                js_detector = JavaScriptFrameworkDetector(str(self.project_path))
+                self.frameworks = js_detector.detect_frameworks()
             except Exception:
                 pass
 
-    def _generate_frameworks_section(self):
+    def _generate_frameworks_section(self) -> str:
         """Generate frameworks section for AGENTS.md."""
         if not self.frameworks:
             return ""
@@ -545,10 +546,9 @@ class BraxisAnalyzer:
 
 """
 
-    def _detect_naming_patterns(self):
+    def _detect_naming_patterns(self) -> str:
         """Detect actual naming conventions used in the codebase."""
         import re
-        primary_lang = self._get_primary_language()
         patterns = {'snake_case': 0, 'camelCase': 0, 'PascalCase': 0, 'CONSTANT_CASE': 0}
 
         content_samples = self._sample_file_contents(limit=30)
@@ -575,7 +575,7 @@ class BraxisAnalyzer:
         else:
             return "mixed"
 
-    def _detect_conventions(self):
+    def _detect_conventions(self) -> None:
         """Detect code conventions."""
         content_samples = self._sample_file_contents(limit=20)
         for content in content_samples:
@@ -601,7 +601,7 @@ class BraxisAnalyzer:
         # Store detected naming pattern
         self.naming_pattern = self._detect_naming_patterns()
 
-    def _detect_project_domain(self):
+    def _detect_project_domain(self) -> str:
         """Detect project domain: agent/chatbot, ecommerce, ml, etc."""
         agent_score = len(self.agent_patterns)
         ecommerce_score = len(self.ecommerce_patterns)
@@ -616,7 +616,7 @@ class BraxisAnalyzer:
         else:
             return "generic"
 
-    def _detect_agent_patterns(self):
+    def _detect_agent_patterns(self) -> List[str]:
         """Detect agent/chatbot/LLM framework patterns."""
         patterns = []
         agent_keywords = [
@@ -639,7 +639,7 @@ class BraxisAnalyzer:
         patterns.extend(list(agent_matches))
         return patterns
 
-    def _detect_agent_testing_patterns(self):
+    def _detect_agent_testing_patterns(self) -> List[str]:
         """Detect agent/dialogue testing patterns."""
         patterns = []
         dialogue_test_keywords = [
@@ -653,7 +653,7 @@ class BraxisAnalyzer:
         for test_file in self.test_files[:20]:
             try:
                 test_content.append(test_file.read_text())
-            except:
+            except Exception:
                 pass
 
         for content in test_content:
@@ -664,7 +664,7 @@ class BraxisAnalyzer:
 
         return patterns
 
-    def _detect_ecommerce_patterns(self):
+    def _detect_ecommerce_patterns(self) -> List[str]:
         """Detect e-commerce/order management patterns."""
         patterns = []
         ecommerce_keywords = [
@@ -686,7 +686,7 @@ class BraxisAnalyzer:
         patterns.extend(list(ecommerce_matches))
         return patterns
 
-    def _detect_ml_patterns(self):
+    def _detect_ml_patterns(self) -> List[str]:
         """Detect ML/training pipeline patterns."""
         patterns = []
         ml_keywords = [
@@ -709,7 +709,7 @@ class BraxisAnalyzer:
         patterns.extend(list(ml_matches))
         return patterns
 
-    def _detect_project_structure(self):
+    def _detect_project_structure(self) -> str:
         """Detect project layout: src/ vs top-level package."""
         src_dir = self.project_path / 'src'
         if src_dir.exists() and src_dir.is_dir():
@@ -735,26 +735,26 @@ class BraxisAnalyzer:
 
         return 'standard'
 
-    def _identify_critical_files(self):
+    def _identify_critical_files(self) -> None:
         """Identify critical files (main, entry points, etc)."""
         critical_names = ['main.py', 'app.py', 'server.py', 'index.js', 'main.js', 'app.js', 'main.rs', 'main.go', 'main.ts']
         for file_path in self.files:
             if file_path.name in critical_names or 'src/main' in str(file_path):
                 self.critical_files.append(file_path)
 
-    def _sample_file_contents(self, limit=20):
+    def _sample_file_contents(self, limit: int = 20) -> List[Any]:
         """Sample file contents for convention detection."""
         samples = []
         code_files = [f for f in self.files if f.suffix in ['.py', '.js', '.ts', '.go', '.rs', '.java']]
         for file_path in code_files[:limit]:
             try:
-                with open(file_path, 'r', encoding='utf-8', errors='ignore') as f:
+                with open(file_path, encoding='utf-8', errors='ignore') as f:
                     samples.append(f.read())
             except Exception:
                 pass
         return samples
 
-    def _detect_repository_url(self):
+    def _detect_repository_url(self) -> str:
         """Detect repository URL from pyproject.toml or README."""
         pyproject = self.project_path / 'pyproject.toml'
         if pyproject.exists():
@@ -772,13 +772,13 @@ class BraxisAnalyzer:
                                 continue
                             if url.startswith('http'):
                                 return url
-            except (IOError, UnicodeDecodeError):
+            except (OSError, UnicodeDecodeError):
                 pass
 
         # If not found, use project name as fallback
         return f"https://github.com/YOUR_ORG/{self.project_path.name}.git"
 
-    def _detect_python_version(self):
+    def _detect_python_version(self) -> str:
         """Detect Python version requirement from pyproject.toml or setup.py."""
         pyproject = self.project_path / 'pyproject.toml'
         if pyproject.exists():
@@ -795,7 +795,7 @@ class BraxisAnalyzer:
                                     return version_part
                             except IndexError:
                                 pass
-            except (IOError, UnicodeDecodeError):
+            except (OSError, UnicodeDecodeError):
                 pass
 
         # Check setup.py
@@ -814,12 +814,12 @@ class BraxisAnalyzer:
                                     return version_part
                             except IndexError:
                                 pass
-            except (IOError, UnicodeDecodeError):
+            except (OSError, UnicodeDecodeError):
                 pass
 
         return "3.9+"  # Default fallback
 
-    def _detect_contributing_guide(self):
+    def _detect_contributing_guide(self) -> Dict[str, Any]:
         """Detect and summarize contributing guide if present."""
         guide_candidates = [
             self.project_path / 'CONTRIBUTING.md',
@@ -838,32 +838,32 @@ class BraxisAnalyzer:
                         'path': str(guide_path.relative_to(self.project_path)),
                         'content': content
                     }
-                except (IOError, UnicodeDecodeError):
+                except (OSError, UnicodeDecodeError):
                     pass
 
         return {'exists': False, 'path': None, 'content': None}
 
-    def _extract_dco_requirement(self, content):
+    def _extract_dco_requirement(self, content: str) -> bool:
         """Check if project requires DCO sign-off."""
         content_lower = content.lower()
         return any(phrase in content_lower for phrase in ['signed-off-by', 'git commit -s', 'dco', 'developer certificate'])
 
-    def _extract_release_notes_requirement(self, content):
+    def _extract_release_notes_requirement(self, content: str) -> bool:
         """Check if project requires release-notes blocks."""
         content_lower = content.lower()
         return any(phrase in content_lower for phrase in ['release-notes', 'release notes', 'changelog block'])
 
-    def _extract_table_driven_tests(self, content):
+    def _extract_table_driven_tests(self, content: str) -> bool:
         """Check if project uses table-driven tests."""
         content_lower = content.lower()
         return any(phrase in content_lower for phrase in ['table-driven test', 'table driven test', 'test cases in a table'])
 
-    def _extract_performance_requirements(self, content):
+    def _extract_performance_requirements(self, content: str) -> bool:
         """Check if project has special performance work requirements."""
         content_lower = content.lower()
         return any(phrase in content_lower for phrase in ['benchmark', 'benchstat', 'performance work', 'perf'])
 
-    def _extract_pr_title_format(self, content):
+    def _extract_pr_title_format(self, content: str) -> Optional[str]:
         """Extract PR title format if mentioned."""
         lines = content.split('\n')
         for i, line in enumerate(lines):
@@ -873,7 +873,7 @@ class BraxisAnalyzer:
                         return lines[j].strip()
         return None
 
-    def _get_language_version_requirement(self):
+    def _get_language_version_requirement(self) -> str:
         """Get language-appropriate version requirement."""
         primary_lang = self._get_primary_language()
         if primary_lang == "go":
@@ -889,7 +889,7 @@ class BraxisAnalyzer:
         else:
             return self.python_version
 
-    def _get_package_manager_recommendation(self):
+    def _get_package_manager_recommendation(self) -> str:
         """Get language-appropriate package manager recommendation."""
         primary_lang = self._get_primary_language()
         if primary_lang == "go":
@@ -905,7 +905,7 @@ class BraxisAnalyzer:
         else:
             return "pip or uv"
 
-    def _get_development_commands(self, primary_lang):
+    def _get_development_commands(self, primary_lang: Optional[str]) -> str:
         """Get language-appropriate development commands."""
         if primary_lang == "go":
             return """```bash
@@ -972,7 +972,7 @@ ruff format .             # Format code
 mypy .                    # Type checking (if configured)
 ```"""
 
-    def _get_initial_setup_commands(self, primary_lang):
+    def _get_initial_setup_commands(self, primary_lang: Optional[str]) -> str:
         """Get language-appropriate initial setup commands."""
         if primary_lang == "go":
             return "go mod download"
@@ -985,7 +985,7 @@ mypy .                    # Type checking (if configured)
         else:  # Python and others
             return "pip install -e .\n# or\nuv sync --all-groups"
 
-    def _get_testing_strategy_commands(self, primary_lang):
+    def _get_testing_strategy_commands(self, primary_lang: Optional[str]) -> str:
         """Get language-appropriate testing strategy commands."""
         if primary_lang == "go":
             return """Before committing:
@@ -1018,7 +1018,7 @@ mypy .                    # Type checking (if configured)
 3. Check type hints: `mypy .`
 4. Format code: `ruff format .`"""
 
-    def _contribution_section_text(self):
+    def _contribution_section_text(self) -> str:
         """Generate contribution guidelines section with smart pattern extraction."""
         if self.contributing_guide['exists']:
             guide_path = self.contributing_guide['path']
@@ -1065,7 +1065,7 @@ mypy .                    # Type checking (if configured)
 2. Follow the patterns established in the codebase
 3. Ensure your contribution aligns with the project's design principles above"""
 
-    def _calculate_score(self):
+    def _calculate_score(self) -> None:
         """Calculate agent readiness score - normalized and domain-aware."""
         scores = {}
         domain_bonus = 0
@@ -1155,7 +1155,7 @@ mypy .                    # Type checking (if configured)
             self.tier = "Not Ready"
         self._save_score_to_history()
 
-    def _write_file_safely(self, filepath, content):
+    def _write_file_safely(self, filepath: Union[str, Path], content: str) -> None:
         """Write file safely using atomic operation with temp file."""
         if not filepath:
             raise ValueError("Filepath cannot be empty")
@@ -1178,9 +1178,9 @@ mypy .                    # Type checking (if configured)
         except Exception as e:
             if tmp_path and tmp_path.exists():
                 tmp_path.unlink()
-            raise IOError(f"Failed to write file {filepath}: {e}")
+            raise OSError(f"Failed to write file {filepath}: {e}") from e
 
-    def print_score(self):
+    def print_score(self) -> None:
         """Print the score report."""
         print(f"\n{'='*60}")
         print(f"Agent Readiness Score: {self.total_score}/100")
@@ -1190,26 +1190,26 @@ mypy .                    # Type checking (if configured)
             bar = chr(9608) * (score // 5) + chr(9617) * ((100 - score) // 5)
             print(f" {category:20} {score:3}/100 [{bar}]")
         print(f"\nTier: {self.tier}")
-        print(f"\nDetected:")
+        print("\nDetected:")
         print(f" Languages: {', '.join(self.languages.keys()) if self.languages else 'None'}")
         print(f" Build System: {self.build_system}")
         print(f" Test Frameworks: {', '.join(self.test_frameworks)}")
         print(f" Test Files: {len(self.test_files)}")
         print(f" Critical Files: {len(self.critical_files)}")
-        print(f"\nRecommendations:")
+        print("\nRecommendations:")
         if self.score_breakdown['Documentation'] < 8:
-            print(f" * Add or improve README.md")
+            print(" * Add or improve README.md")
         if self.score_breakdown['Testing'] < 15:
-            print(f" * Increase test coverage")
+            print(" * Increase test coverage")
         if self.score_breakdown['Conventions'] < 10:
-            print(f" * Standardize code conventions")
+            print(" * Standardize code conventions")
         if self.score_breakdown['Security'] < 15:
-            print(f" * Add input validation and security checks")
-        print(f"\nNext Step:")
-        print(f" braxis generate")
+            print(" * Add input validation and security checks")
+        print("\nNext Step:")
+        print(" braxis generate")
         print(f"\n{'='*60}\n")
 
-    def _extract_gotchas_from_contributing(self):
+    def _extract_gotchas_from_contributing(self) -> List[str]:
         """v1.3.1: Extract warnings and gotchas from CONTRIBUTING.md."""
         if not self.contributing_guide['exists']:
             return []
@@ -1219,7 +1219,7 @@ mypy .                    # Type checking (if configured)
         warning_keywords = ['gotcha', 'warning:', 'caution:', 'note:', "don't", 'avoid', 'issue:', 'important:']
 
         lines = content.split('\n')
-        for i, line in enumerate(lines):
+        for line in lines:
             line_lower = line.lower()
             if any(kw in line_lower for kw in warning_keywords):
                 # Clean up markdown formatting
@@ -1229,7 +1229,7 @@ mypy .                    # Type checking (if configured)
 
         return gotchas[:10]  # Limit to top 10 gotchas
 
-    def _extract_category_a_content(self):
+    def _extract_category_a_content(self) -> Dict[str, Any]:
         """v2.3: Extract ALL Category A (Operations Manual) content from CONTRIBUTING.md.
 
         Comprehensive extraction that:
@@ -1242,7 +1242,7 @@ mypy .                    # Type checking (if configured)
             return {}
 
         content = self.contributing_guide['content']
-        category_a = {
+        category_a: Dict[str, Any] = {
             'procedures': [],
             'requirements': [],
             'workarounds': [],
@@ -1270,11 +1270,10 @@ mypy .                    # Type checking (if configured)
         }
 
         # Extract content by sections
-        current_section = None
         current_section_type = None
-        current_section_content = []
+        current_section_content: List[str] = []
 
-        for i, line in enumerate(lines):
+        for line in lines:
             stripped = line.strip()
 
             # Check if this is a header
@@ -1290,7 +1289,6 @@ mypy .                    # Type checking (if configured)
                 # Identify new section
                 header_text = stripped.lstrip('#').strip().lower()
                 current_section_type = self._identify_section_type(header_text, all_headers)
-                current_section = header_text
                 current_section_content = []
             elif stripped:
                 # Accumulate all content for current section (no filtering yet)
@@ -1321,14 +1319,14 @@ mypy .                    # Type checking (if configured)
 
         return category_a
 
-    def _identify_section_type(self, header_text, critical_headers):
+    def _identify_section_type(self, header_text: str, critical_headers: Any) -> Optional[str]:
         """Identify which type of section this header represents."""
         for section_type, keywords in critical_headers.items():
             if any(kw in header_text for kw in keywords):
-                return section_type
+                return str(section_type)
         return None
 
-    def _process_section_content(self, section_type, content_lines, category_a):
+    def _process_section_content(self, section_type: Optional[str], content_lines: List[str], category_a: Dict[str, Any]) -> None:
         """Process section content - extract complete list items with continuations.
 
         Markdown list items can span multiple lines (second+ lines are indented).
@@ -1412,7 +1410,7 @@ mypy .                    # Type checking (if configured)
                 if item not in category_a['tool_versions']:
                     category_a['tool_versions'].append(item)
 
-    def _format_category_a_section(self, category_a_content):
+    def _format_category_a_section(self, category_a_content: Dict[str, Any]) -> str:
         """Format ALL Category A content into markdown section."""
         if not any(category_a_content.values()):
             return ""
@@ -1477,9 +1475,8 @@ mypy .                    # Type checking (if configured)
 
         return section
 
-    def _generate_architecture_tables(self):
+    def _generate_architecture_tables(self) -> str:
         """v1.3.1: Auto-generate directory-to-purpose mapping tables."""
-        primary_lang = self._get_primary_language()
 
         # For monorepos, reference subsystem-scoped AGENTS.md files
         if self.monorepo_type:
@@ -1529,12 +1526,12 @@ Refer to the scoped file when working in that directory."""
 
         # If no standard directories found, use basic structure
         if not found_dirs:
-            arch_table += f"| `src/` or project root | Main source code |\n"
+            arch_table += "| `src/` or project root | Main source code |\n"
             arch_table += "| `tests/` or `test/` | Test suite |\n"
 
         return arch_table
 
-    def _detect_environment_requirements(self):
+    def _detect_environment_requirements(self) -> str:
         """v1.3.1: Extract environment setup requirements and gotchas."""
         env_info = {}
         env_section = "### Environment Requirements\n\n"
@@ -1547,7 +1544,7 @@ Refer to the scoped file when working in that directory."""
                 env_info['node'] = node_version
                 env_section += f"- **Node.js:** {node_version} (pinned in `.nvmrc`)\n"
                 env_section += "  ⚠️ **PATH Gotcha:** Run `yarn`/`npm` via login shell (`tmux` or `bash -lc`) to use pinned version\n"
-            except (IOError, UnicodeDecodeError):
+            except (OSError, UnicodeDecodeError):
                 pass
 
         # Check go.mod for Go version
@@ -1561,7 +1558,7 @@ Refer to the scoped file when working in that directory."""
                         env_section += f"- **Go:** {go_version}+ (from `go.mod`)\n"
                         env_section += "  - GCC required for CGo/SQLite compilation\n"
                         break
-            except (IOError, UnicodeDecodeError):
+            except (OSError, UnicodeDecodeError):
                 pass
 
         # Check .ruby-version for Ruby
@@ -1571,7 +1568,7 @@ Refer to the scoped file when working in that directory."""
                 ruby_version = ruby_version_file.read_text().strip()
                 env_info['ruby'] = ruby_version
                 env_section += f"- **Ruby:** {ruby_version} (from `.ruby-version`)\n"
-            except (IOError, UnicodeDecodeError):
+            except (OSError, UnicodeDecodeError):
                 pass
 
         # Check for Python requirements
@@ -1588,7 +1585,7 @@ Refer to the scoped file when working in that directory."""
 
         return env_section if env_info else ""
 
-    def detect_existing_file(self, filename):
+    def detect_existing_file(self, filename: str) -> Optional[Dict[str, Any]]:
         """Generic: Detect and score existing file for merge decisions."""
         file_path = self.project_path / filename
         if not file_path.exists():
@@ -1604,14 +1601,14 @@ Refer to the scoped file when working in that directory."""
                 'score': score,
                 'sections': self._extract_sections(content) if filename.endswith('.md') else {}
             }
-        except (IOError, UnicodeDecodeError):
+        except (OSError, UnicodeDecodeError):
             return None
 
-    def detect_existing_agents_md(self):
+    def detect_existing_agents_md(self) -> Optional[Dict[str, Any]]:
         """Detect and score existing AGENTS.md for merge decisions."""
         return self.detect_existing_file('AGENTS.md')
 
-    def _score_file_quality(self, content, filename):
+    def _score_file_quality(self, content: str, filename: str) -> int:
         """Score file quality for hand-written vs auto-generated content."""
         score = 0
 
@@ -1649,16 +1646,16 @@ Refer to the scoped file when working in that directory."""
 
         return min(max(score, 0), 100)
 
-    def _score_agents_md(self, content):
+    def _score_agents_md(self, content: str) -> int:
         """Score existing AGENTS.md on completeness and customization."""
         return self._score_file_quality(content, 'AGENTS.md')
 
-    def _extract_sections(self, content):
+    def _extract_sections(self, content: str) -> Dict[str, Any]:
         """Extract custom sections from AGENTS.md."""
         lines = content.split('\n')
         sections = {}
         current_section = None
-        current_content = []
+        current_content: List[str] = []
 
         for line in lines:
             if line.startswith('##') and not line.startswith('###'):
@@ -1674,7 +1671,7 @@ Refer to the scoped file when working in that directory."""
 
         return sections
 
-    def _format_score_breakdown(self):
+    def _format_score_breakdown(self) -> str:
         """Format the score breakdown for PR description."""
         if not self.score_breakdown:
             return ""
@@ -1713,7 +1710,7 @@ Refer to the scoped file when working in that directory."""
         breakdown_text += f"\n**Total: {self.total_score}/100** ({self.tier})\n"
         return breakdown_text
 
-    def generate_pr_description(self):
+    def generate_pr_description(self) -> str:
         """Generate PR description for Braxis context files - unified messaging for both cases.
 
         Case 1 (no existing files): "Here are fresh files + install Braxis to keep them auto-updated"
@@ -1849,7 +1846,7 @@ You already have valuable custom content in your existing AGENTS.md:
             else:
                 summary += f"- ✅ Custom AGENTS.md with {len(existing['sections'])} sections\n"
 
-            summary += f"""
+            summary += """
 We respect this expertise and recommend **keeping it**.
 
 ### ⭐ The Real Win: Auto-Update While Preserving Your Work
@@ -1919,7 +1916,7 @@ jobs:
     name: Check for Significant Changes
     runs-on: ubuntu-latest
     outputs:
-      significant: ${{ steps.check.outputs.significant }}
+      significant: ${ steps.check.outputs.significant }
     steps:
       - uses: actions/checkout@v3
         with:
@@ -1992,7 +1989,7 @@ Even repo owners who prefer their own AGENTS.md can benefit from continuous upda
 """
 
         # ALWAYS end with the unified call to action
-        summary += f"""
+        summary += """
 
 ---
 
@@ -2021,7 +2018,7 @@ This ensures:
 """
         return summary
 
-    def merge_file_content(self, filename, existing, new_content):
+    def merge_file_content(self, filename: str, existing: Dict[str, Any], new_content: str) -> str:
         """
         Intelligently merge existing custom content with new auto-generated content.
         Works for any text file: AGENTS.md, CLAUDE.md, .cursorrules, .agentic-config.json
@@ -2068,16 +2065,16 @@ This ensures:
         # For config files (.cursorrules, .agentic-config.json), do simple preservation
         # If existing file is high quality, keep it as-is
         if existing['score'] >= 60:
-            return existing['content']
+            return str(existing['content'])
         else:
             # Low-medium quality: return new generated content
             return new_content
 
-    def merge_agents_md(self, existing, new_content):
+    def merge_agents_md(self, existing: Dict[str, Any], new_content: str) -> str:
         """Merge for AGENTS.md (delegates to generic merge_file_content)."""
         return self.merge_file_content('AGENTS.md', existing, new_content)
 
-    def _generate_agent_domain_section(self):
+    def _generate_agent_domain_section(self) -> str:
         """v2.1: Generate agent/chatbot-specific guidance."""
         if self.detected_domain != "agent/chatbot":
             return ""
@@ -2108,14 +2105,14 @@ When writing tests for dialogue systems:
 
 """
         if dialogue_tests:
-            section += f"### Detected Dialogue Testing Patterns\n\n"
+            section += "### Detected Dialogue Testing Patterns\n\n"
             for pattern in dialogue_tests[:8]:
                 section += f"- {pattern}\n"
             section += "\n"
 
         return section
 
-    def _generate_ecommerce_domain_section(self):
+    def _generate_ecommerce_domain_section(self) -> str:
         """v2.1: Generate e-commerce-specific guidance."""
         if self.detected_domain != "ecommerce":
             return ""
@@ -2151,7 +2148,7 @@ This is an e-commerce or order management system.
 """
         return section
 
-    def _generate_ml_domain_section(self):
+    def _generate_ml_domain_section(self) -> str:
         """v2.1: Generate ML/training-specific guidance."""
         if self.detected_domain != "ml/training":
             return ""
@@ -2189,7 +2186,7 @@ This is a machine learning or model training system.
 
     # v3.0 Enhancement Methods: Policy, Constraints, Topics, Release, Distribution, Ecosystem
 
-    def _extract_ai_policy(self):
+    def _extract_ai_policy(self) -> List[Any]:
         """v3.0: Extract AI contribution policies from CONTRIBUTING.md and AGENTS.md."""
         policies = []
 
@@ -2207,14 +2204,14 @@ This is a machine learning or model training system.
 
         return policies
 
-    def _detect_constraints_and_gotchas(self):
+    def _detect_constraints_and_gotchas(self) -> List[Any]:
         """v3.0: Extract operational constraints (never/always patterns)."""
         constraints = []
         keywords = ['never', 'always', 'must not', 'dont', 'avoid', 'forbidden']
 
         if self.contributing_guide['exists'] and self.contributing_guide['content']:
             lines = self.contributing_guide['content'].split('\n')
-            for i, line in enumerate(lines):
+            for line in lines:
                 lower = line.lower()
                 if any(kw in lower for kw in keywords):
                     clean = line.strip().lstrip('-*>').strip()
@@ -2227,7 +2224,7 @@ This is a machine learning or model training system.
 
         return constraints[:8]
 
-    def _detect_cross_file_sync(self):
+    def _detect_cross_file_sync(self) -> List[Any]:
         """v3.0: Detect cross-file synchronization requirements."""
         syncs = []
 
@@ -2243,7 +2240,7 @@ This is a machine learning or model training system.
 
         return syncs
 
-    def _generate_topic_index(self):
+    def _generate_topic_index(self) -> List[Any]:
         """v3.0: Generate index of specialized guide files."""
         topics = []
 
@@ -2261,12 +2258,12 @@ This is a machine learning or model training system.
                             break
                     if title:
                         topics.append((guide_file.name, title))
-                except:
+                except Exception:
                     pass
 
         return topics
 
-    def _extract_release_procedures(self):
+    def _extract_release_procedures(self) -> List[Any]:
         """v3.0: Extract release checklist from workflows and docs."""
         procedures = []
 
@@ -2290,14 +2287,14 @@ This is a machine learning or model training system.
 
         return procedures
 
-    def _detect_distribution_awareness(self):
+    def _detect_distribution_awareness(self) -> List[str]:
         """v3.0: Detect multi-frontend / distributed clustering awareness."""
         patterns = []
 
         # Check for distribution keywords
         keywords = ['syncstate', 'advisory-lock', 'advisory_lock', 'multi-frontend', 'distributed-state', 'per-instance']
 
-        for root, dirs, files in os.walk(self.project_path):
+        for root, _dirs, files in os.walk(self.project_path):
             if any(x in root for x in ['.git', 'node_modules', '.venv']):
                 continue
             for file in files:
@@ -2309,14 +2306,14 @@ This is a machine learning or model training system.
                             if kw.lower() in content.lower():
                                 patterns.append(kw)
                                 break
-                    except:
+                    except Exception:
                         pass
 
         return list(set(patterns))[:5]
 
-    def _detect_ecosystem_info(self):
+    def _detect_ecosystem_info(self) -> Dict[str, Any]:
         """v3.0: Detect ecosystem patterns (backends, variants, gallery)."""
-        ecosystem = {}
+        ecosystem: Dict[str, Any] = {}
 
         # Go backend system
         if (self.project_path / 'backend' / 'index.yaml').exists():
@@ -2332,12 +2329,12 @@ This is a machine learning or model training system.
                 content = (self.project_path / 'pkg' / 'system' / 'capabilities.go').read_text()
                 if 'PreferenceRules' in content or 'preferenceRules' in content:
                     ecosystem['preference_rules'] = True
-            except:
+            except Exception:
                 pass
 
         return ecosystem
 
-    def _extract_tool_specificity(self):
+    def _extract_tool_specificity(self) -> Dict[str, Any]:
         """v3.0: Extract specific tool names instead of generic recommendations."""
         tools = {}
 
@@ -2356,7 +2353,7 @@ This is a machine learning or model training system.
                             has_xlog = True
                         if 'log/slog' in content:
                             has_slog = True
-                    except:
+                    except Exception:
                         pass
 
             if has_xlog:
@@ -2373,12 +2370,12 @@ This is a machine learning or model training system.
                         if 'import loguru' in content or 'from loguru' in content:
                             tools['logging'] = 'loguru'
                             break
-                    except:
+                    except Exception:
                         pass
 
         return tools
 
-    def _detect_enforcement_tests(self):
+    def _detect_enforcement_tests(self) -> List[Any]:
         """v3.0: Detect tests that auto-enforce constraints (drift detection, coverage, etc)."""
         enforcements = []
 
@@ -2395,12 +2392,12 @@ This is a machine learning or model training system.
                             test_name = line.split('def ')[1].split('(')[0] if 'def ' in line else None
                             if test_name and test_name not in enforcements:
                                 enforcements.append(test_name)
-            except:
+            except Exception:
                 pass
 
         return enforcements[:8]
 
-    def _detect_docs_with_code_rule(self):
+    def _detect_docs_with_code_rule(self) -> bool:
         """v3.0: Detect docs-with-code requirement."""
         if self.contributing_guide['exists'] and self.contributing_guide['content']:
             content = self.contributing_guide['content'].lower()
@@ -2408,7 +2405,7 @@ This is a machine learning or model training system.
                 return True
         return False
 
-    def generate_agents_md(self):
+    def generate_agents_md(self) -> str:
         """v1.4: Generate dual-format AGENTS.md with Category A (Operations) + Category B (Context)."""
         primary_lang = max(self.languages.items(), key=lambda x: x[1])[0] if self.languages else "Unknown"
 
@@ -2511,7 +2508,6 @@ This is a machine learning or model training system.
         ecosystem = self._detect_ecosystem_info()
         tools = self._extract_tool_specificity()
         enforcements = self._detect_enforcement_tests()
-        has_docs_with_code = self._detect_docs_with_code_rule()
 
         # Build v3.0 sections
         v3_policy_section = ""
@@ -2588,7 +2584,7 @@ Context file for AI agents working on {self.project_path.name}.
 
 **Dual Format**: This file combines Category A (Operations Manual) and Category B (Context Guide) for comprehensive agent guidance.
 
-**Domain Detected:** {self.detected_domain.replace('/', ' / ').title()} (Based on codebase patterns)
+**Domain Detected:** {(self.detected_domain or 'generic').replace('/', ' / ').title()} (Based on codebase patterns)
 
 ## Project Overview
 
@@ -2746,7 +2742,7 @@ Before making changes:
 *Generated by Braxis - keeping AI agents in sync with your code*
 """
 
-    def _extract_project_caveats_for_claude_md(self):
+    def _extract_project_caveats_for_claude_md(self) -> List[Any]:
         """Extract project-specific caveats and gotchas for CLAUDE.md."""
         caveats = []
 
@@ -2763,7 +2759,7 @@ Before making changes:
                             clean = line.strip().lstrip('-*>').strip()
                             if clean and len(clean) > 15 and clean not in caveats:
                                 caveats.append(clean)
-                except (IOError, UnicodeDecodeError):
+                except (OSError, UnicodeDecodeError):
                     pass
 
         # Read CONTRIBUTING.md for additional gotchas
@@ -2779,7 +2775,7 @@ Before making changes:
 
         return caveats[:8]  # Return top 8 caveats
 
-    def _extract_api_quirks(self):
+    def _extract_api_quirks(self) -> List[Any]:
         """Extract API or architecture quirks from documentation."""
         quirks = []
         doc_files = [
@@ -2795,17 +2791,17 @@ Before making changes:
                     content = doc_file.read_text()
                     if 'api' in doc_file.name.lower() or 'architecture' in doc_file.name.lower():
                         lines = content.split('\n')
-                        for i, line in enumerate(lines):
+                        for line in lines:
                             if any(kw in line.lower() for kw in ['quirk', 'design decision', 'tradeoff', 'trade-off', 'different from', 'unlike']):
                                 clean = line.strip().lstrip('-*>').strip()
                                 if clean and len(clean) > 15:
                                     quirks.append(clean)
-                except (IOError, UnicodeDecodeError):
+                except (OSError, UnicodeDecodeError):
                     pass
 
         return quirks[:5]
 
-    def generate_claude_md(self):
+    def generate_claude_md(self) -> str:
         """Generate project-specific CLAUDE.md with real caveats and quirks."""
         primary_lang = max(self.languages.items(), key=lambda x: x[1])[0] if self.languages else "Unknown"
         caveats = self._extract_project_caveats_for_claude_md()
@@ -2880,7 +2876,7 @@ See AGENTS.md for complete project documentation.
 *Generated by Braxis - keeping AI agents in sync with {self.project_path.name}*
 """
 
-    def _generate_language_specific_cursorrules(self, primary_lang, test_frameworks_str):
+    def _generate_language_specific_cursorrules(self, primary_lang: Optional[str], test_frameworks_str: str) -> str:
         """Generate language-specific cursor rules."""
         base_rules = """## Must-Follow Rules
 
@@ -3129,7 +3125,7 @@ See AGENTS.md for complete project documentation.
             return f"""{base_rules}
 
 1. Use language-appropriate formatter
-2. Follow {primary_lang.capitalize()} naming conventions
+2. Follow {(primary_lang or 'project').capitalize()} naming conventions
 3. Add type hints/signatures where supported
 4. No commented-out code or dead code
 5. Keep functions focused and single-purpose
@@ -3146,7 +3142,7 @@ See AGENTS.md for complete project documentation.
 - Follow existing patterns in the codebase
 """
 
-    def generate_cursorrules(self):
+    def generate_cursorrules(self) -> str:
         """Generate language-specific .cursorrules file."""
         primary_lang = max(self.languages.items(), key=lambda x: x[1])[0] if self.languages else "Unknown"
         test_frameworks_str = ', '.join(sorted(self.test_frameworks)) if self.test_frameworks else 'pytest'
@@ -3209,7 +3205,7 @@ See AGENTS.md for detailed documentation on architecture, development workflow, 
 *Generated by Braxis - language-aware rules for {primary_lang.capitalize()} projects*
 """
 
-    def _get_format_command(self, lang):
+    def _get_format_command(self, lang: Optional[str]) -> str:
         """Get the format command for the language."""
         commands = {
             'python': 'ruff format .',
@@ -3223,9 +3219,9 @@ See AGENTS.md for detailed documentation on architecture, development workflow, 
             'php': 'php-cs-fixer fix .',
             'ruby': 'rubocop -A'
         }
-        return commands.get(lang, 'Use language formatter')
+        return commands.get(lang or '', 'Use language formatter')
 
-    def _get_lint_command(self, lang):
+    def _get_lint_command(self, lang: Optional[str]) -> str:
         """Get the lint command for the language."""
         commands = {
             'python': 'ruff check .',
@@ -3239,9 +3235,9 @@ See AGENTS.md for detailed documentation on architecture, development workflow, 
             'php': 'phpstan analyse',
             'ruby': 'rubocop'
         }
-        return commands.get(lang, 'Use language linter')
+        return commands.get(lang or '', 'Use language linter')
 
-    def _get_test_command(self, lang):
+    def _get_test_command(self, lang: Optional[str]) -> str:
         """Get the test command for the language."""
         commands = {
             'python': 'pytest',
@@ -3255,12 +3251,12 @@ See AGENTS.md for detailed documentation on architecture, development workflow, 
             'php': 'vendor/bin/phpunit',
             'ruby': 'bundle exec rspec'
         }
-        return commands.get(lang, 'Use language test runner')
+        return commands.get(lang or '', 'Use language test runner')
 
-    def generate_agentic_config(self):
+    def generate_agentic_config(self) -> str:
         """Generate comprehensive .agentic-config.json file."""
         primary_lang = max(self.languages.items(), key=lambda x: x[1])[0] if self.languages else "Unknown"
-        
+
         # Determine setup and commands based on language
         if primary_lang == "python":
             setup_cmd = "pip install -e . && uv sync --all-groups"
@@ -3274,10 +3270,9 @@ See AGENTS.md for detailed documentation on architecture, development workflow, 
             lint_cmd = "npm run lint"
             format_cmd = "npm run format"
             py_version = "N/A"
-        
+
         test_frameworks_str = ', '.join(sorted(self.test_frameworks)) if self.test_frameworks else 'pytest'
-        build_config = ', '.join(f.name for f in self.build_files[:3]) if self.build_files else "Standard"
-        
+
         config = {
             "metadata": {
                 "project_name": self.project_path.name,
@@ -3406,7 +3401,7 @@ See AGENTS.md for detailed documentation on architecture, development workflow, 
     # BRAXIS v1.1 FEATURES
     # ============================================================================
 
-    def detect_monorepo_type(self):
+    def detect_monorepo_type(self) -> Optional[str]:
         """Detect monorepo platform: pnpm, uv, yarn, npm workspaces, or lerna."""
         monorepo_indicators = {
             'pnpm': 'pnpm-workspace.yaml',
@@ -3429,12 +3424,12 @@ See AGENTS.md for detailed documentation on architecture, development workflow, 
                         content = file_path.read_text()
                         if 'workspaces' in content or '[tool.uv.workspaces]' in content:
                             return monorepo_type
-                    except (IOError, UnicodeDecodeError):
+                    except (OSError, UnicodeDecodeError):
                         pass
 
         return None
 
-    def get_monorepo_subsystems(self):
+    def get_monorepo_subsystems(self) -> List[Dict[str, Any]]:
         """Identify subsystems in a monorepo (api, web, packages, etc.)."""
         subsystems = []
 
@@ -3454,9 +3449,9 @@ See AGENTS.md for detailed documentation on architecture, development workflow, 
 
         return subsystems
 
-    def _detect_subsystem_language(self, path):
+    def _detect_subsystem_language(self, path: Path) -> Optional[str]:
         """Detect primary language in a directory."""
-        lang_counts = defaultdict(int)
+        lang_counts: Dict[str, int] = defaultdict(int)
         for ext, langs in self.LANGUAGE_EXTENSIONS.items():
             for lang_ext in langs:
                 count = len(list(path.rglob(f'*{lang_ext}')))
@@ -3465,7 +3460,7 @@ See AGENTS.md for detailed documentation on architecture, development workflow, 
 
         return max(lang_counts.items(), key=lambda x: x[1])[0] if lang_counts else 'unknown'
 
-    def generate_hierarchical_contexts(self):
+    def generate_hierarchical_contexts(self) -> Optional[Dict[str, str]]:
         """Generate hierarchical AGENTS.md for monorepos."""
         monorepo_type = self.detect_monorepo_type()
 
@@ -3489,7 +3484,7 @@ See AGENTS.md for detailed documentation on architecture, development workflow, 
             **scoped_contents
         }
 
-    def _generate_root_agents_md(self, monorepo_type, subsystems):
+    def _generate_root_agents_md(self, monorepo_type: Optional[str], subsystems: List[Dict[str, Any]]) -> str:
         """Generate root AGENTS.md for monorepo."""
         subsystem_list = '\n'.join([
             f"- `{s['name']}/` → See {s['name']}/AGENTS.md ({s['language']} {s['name']})"
@@ -3563,7 +3558,7 @@ When contributing:
 *Generated by Braxis v1.1 - Hierarchical Agent Context for Monorepos*
 """
 
-    def _generate_scoped_agents_md(self, subsystem):
+    def _generate_scoped_agents_md(self, subsystem: Dict[str, Any]) -> str:
         """Generate scoped AGENTS.md for a subsystem."""
         lang = subsystem.get('language', 'unknown').capitalize()
 
@@ -3616,7 +3611,7 @@ Document any dependencies on other subsystems:
 *Generated by Braxis v1.1*
 """
 
-    def _get_lock_file(self, monorepo_type):
+    def _get_lock_file(self, monorepo_type: Optional[str]) -> str:
         """Get lock file name for monorepo type."""
         lock_files = {
             'pnpm': 'pnpm-lock.yaml',
@@ -3625,9 +3620,9 @@ Document any dependencies on other subsystems:
             'npm': 'package-lock.json',
             'lerna': 'package-lock.json'
         }
-        return lock_files.get(monorepo_type, 'lock file')
+        return lock_files.get(monorepo_type or '', 'lock file')
 
-    def _get_install_cmd(self, monorepo_type):
+    def _get_install_cmd(self, monorepo_type: Optional[str]) -> str:
         """Get install command for monorepo type."""
         cmds = {
             'pnpm': 'pnpm install',
@@ -3636,18 +3631,18 @@ Document any dependencies on other subsystems:
             'npm': 'npm install',
             'lerna': 'lerna bootstrap'
         }
-        return cmds.get(monorepo_type, 'npm install')
+        return cmds.get(monorepo_type or '', 'npm install')
 
-    def _get_format_cmd(self, monorepo_type):
+    def _get_format_cmd(self, monorepo_type: Optional[str]) -> str:
         """Get format command for monorepo type."""
         # Most modern projects use ruff or prettier
         return 'ruff format . && prettier --write .' if self.build_system else 'ruff format .'
 
-    def _get_test_cmd(self, monorepo_type):
+    def _get_test_cmd(self, monorepo_type: Optional[str]) -> str:
         """Get test command for monorepo type."""
         return 'pytest' if 'python' in self.languages else 'npm test'
 
-    def _generate_arch_overview(self, subsystems):
+    def _generate_arch_overview(self, subsystems: List[Dict[str, Any]]) -> str:
         """Generate architecture overview section."""
         overview = "```\n"
         overview += f"{self.project_path.name}/\n"
@@ -3658,7 +3653,7 @@ Document any dependencies on other subsystems:
         overview += "```"
         return overview
 
-    def _generate_subsystem_arch(self, subsystem):
+    def _generate_subsystem_arch(self, subsystem: Dict[str, Any]) -> str:
         """Generate subsystem-specific architecture."""
         return f"""The **{subsystem['name']}** subsystem is primarily {subsystem['language'].capitalize()}.
 
@@ -3668,7 +3663,7 @@ Key responsibilities:
 - Maintain {subsystem['name']}-specific configuration
 """
 
-    def detect_mcp_servers(self):
+    def detect_mcp_servers(self) -> List[Dict[str, Any]]:
         """Detect MCP server configuration in repo."""
         mcp_servers = []
 
@@ -3684,7 +3679,7 @@ Key responsibilities:
                             'type': 'claude_desktop',
                             'config': server_config
                         })
-            except (json.JSONDecodeError, IOError):
+            except (OSError, json.JSONDecodeError):
                 pass
 
         # Check for MCP entry points in pyproject.toml
@@ -3709,12 +3704,12 @@ Key responsibilities:
                     'type': 'config_file',
                     'config': config
                 })
-            except (json.JSONDecodeError, IOError):
+            except (OSError, json.JSONDecodeError):
                 pass
 
         return mcp_servers
 
-    def generate_mcp_context(self):
+    def generate_mcp_context(self) -> Optional[str]:
         """Generate MCP documentation section."""
         mcp_servers = self.detect_mcp_servers()
 
@@ -3761,7 +3756,7 @@ mcp call <tool_name> <args>
 ---
 """
 
-    def analyze_project_scale(self):
+    def analyze_project_scale(self) -> str:
         """Suggest contribution boundaries based on project scale."""
         num_files = len(self.files)
 
@@ -3774,7 +3769,7 @@ mcp call <tool_name> <args>
         else:
             return "large"
 
-    def suggest_contribution_boundaries(self):
+    def suggest_contribution_boundaries(self) -> str:
         """Generate contribution boundaries template."""
         scale = self.analyze_project_scale()
 
@@ -3791,7 +3786,7 @@ mcp call <tool_name> <args>
 __version__ = "3.0.5"
 
 
-def main():
+def main() -> None:
     parser = argparse.ArgumentParser(description='Braxis - AI agent context generator')
     parser.add_argument('--version', action='version', version=f'Braxis {__version__}')
     parser.add_argument('command', choices=['generate', 'score', 'inspect', 'validate', 'history'],
@@ -3866,7 +3861,7 @@ def main():
                     existing = analyzer.detect_existing_agents_md()
                     if existing and existing['score'] >= 50:
                         print(f"  ℹ️  Existing AGENTS.md has custom content (quality: {existing['score']}/100)")
-                        print(f"     Use --smart-merge to preserve custom sections")
+                        print("     Use --smart-merge to preserve custom sections")
                     agents_md_content = new_agents_md
 
                 analyzer._write_file_safely('AGENTS.md', agents_md_content)
@@ -3885,7 +3880,7 @@ def main():
                 existing_claude = analyzer.detect_existing_file('CLAUDE.md')
                 if existing_claude and existing_claude['score'] >= 50:
                     print(f"  ℹ️  Existing CLAUDE.md has custom content (quality: {existing_claude['score']}/100)")
-                    print(f"     Use --smart-merge to preserve it")
+                    print("     Use --smart-merge to preserve it")
                 claude_md_content = new_claude_md
             analyzer._write_file_safely('CLAUDE.md', claude_md_content)
             print("* CLAUDE.md")
@@ -3903,7 +3898,7 @@ def main():
                 existing_cursorrules = analyzer.detect_existing_file('.cursorrules')
                 if existing_cursorrules and existing_cursorrules['score'] >= 50:
                     print(f"  ℹ️  Existing .cursorrules has custom content (quality: {existing_cursorrules['score']}/100)")
-                    print(f"     Use --smart-merge to preserve it")
+                    print("     Use --smart-merge to preserve it")
                 cursorrules_content = new_cursorrules
             analyzer._write_file_safely('.cursorrules', cursorrules_content)
             print("* .cursorrules")
@@ -3921,7 +3916,7 @@ def main():
                 existing_agentic = analyzer.detect_existing_file('.agentic-config.json')
                 if existing_agentic and existing_agentic['score'] >= 50:
                     print(f"  ℹ️  Existing .agentic-config.json has custom content (quality: {existing_agentic['score']}/100)")
-                    print(f"     Use --smart-merge to preserve it")
+                    print("     Use --smart-merge to preserve it")
                 agentic_config_content = new_agentic_config
             analyzer._write_file_safely('.agentic-config.json', agentic_config_content)
             print("* .agentic-config.json")
@@ -3940,11 +3935,11 @@ def main():
 
             print(f"\nAgent Readiness: {analyzer.total_score}/100 ({analyzer.tier})")
             print("\nFiles created successfully!")
-        except IOError as e:
+        except OSError as e:
             print(f"Error writing files: {e}", file=sys.stderr)
             sys.exit(1)
     elif args.command == 'inspect':
-        print(f"\nProject Analysis:")
+        print("\nProject Analysis:")
         print(f" Languages: {dict(analyzer.languages)}")
         print(f" Build System: {analyzer.build_system}")
         print(f" Test Frameworks: {list(analyzer.test_frameworks)}")
@@ -3966,10 +3961,10 @@ def main():
         missing = [f for f in required_files if not Path(f).exists()]
         if missing:
             print(f"* Missing: {', '.join(missing)}")
-            print(f"Run: braxis generate")
+            print("Run: braxis generate")
             sys.exit(1)
         else:
-            print(f"* All context files present")
+            print("* All context files present")
             print(f"Agent Readiness: {analyzer.total_score}/100 ({analyzer.tier})")
 
 

@@ -9,8 +9,9 @@ Provides AST-based framework detection with wrapper analysis and version extract
 
 import ast
 import json
+import sys
 from pathlib import Path
-from typing import Dict, Set, Tuple, Optional
+from typing import Any, DefaultDict, Dict, List, Optional, Set, Tuple
 from collections import defaultdict
 
 
@@ -39,9 +40,9 @@ class FrameworkDetector:
         self.project_path = Path(project_path).resolve()
         if not self.project_path.exists():
             raise ValueError(f"Project path not found: {project_path}")
-        self.frameworks_found = {}
+        self.frameworks_found: Dict[str, Any] = {}
 
-    def detect_frameworks(self, scan_depth: int = 1) -> Dict[str, Dict]:
+    def detect_frameworks(self, scan_depth: int = 1) -> Dict[str, Dict[str, Any]]:
         """
         Detect frameworks in the project.
 
@@ -77,9 +78,9 @@ class FrameworkDetector:
 
         return frameworks
 
-    def _ast_based_detection(self) -> Dict[str, Dict]:
+    def _ast_based_detection(self) -> Dict[str, Dict[str, Any]]:
         """Parse imports from Python source files using AST."""
-        frameworks = defaultdict(lambda: {'files': [], 'direct': True, 'wrapped_by': []})
+        frameworks: DefaultDict[str, Dict[str, Any]] = defaultdict(lambda: {'files': [], 'direct': True, 'wrapped_by': []})
 
         python_files = list(self.project_path.rglob('*.py'))
 
@@ -105,9 +106,9 @@ class FrameworkDetector:
 
         return dict(frameworks)
 
-    def _deep_wrapper_detection(self) -> Dict[str, Dict]:
+    def _deep_wrapper_detection(self) -> Dict[str, Dict[str, Any]]:
         """Detect frameworks imported within wrapper or extension modules."""
-        frameworks = defaultdict(lambda: {'files': [], 'direct': False, 'wrapped_by': []})
+        frameworks: DefaultDict[str, Dict[str, Any]] = defaultdict(lambda: {'files': [], 'direct': False, 'wrapped_by': []})
 
         wrapper_patterns = [
             'wrapper', 'extension', 'custom', 'enhanced',
@@ -214,10 +215,10 @@ class FrameworkDetector:
         """Parse version from pyproject.toml."""
         try:
             # Try tomllib (Python 3.11+)
-            try:
+            if sys.version_info >= (3, 11):
                 import tomllib
                 data = tomllib.loads(pyproject.read_text(encoding='utf-8'))
-            except ImportError:
+            else:
                 # Fallback: simple TOML parsing (basic implementation)
                 content = pyproject.read_text(encoding='utf-8')
                 data = self._parse_simple_toml(content)
@@ -258,12 +259,12 @@ class FrameworkDetector:
 
         return None
 
-    def _parse_simple_toml(self, content: str) -> Dict:
+    def _parse_simple_toml(self, content: str) -> Dict[str, Any]:
         """Simple TOML parser for basic use cases (not full TOML spec)."""
-        data = {'project': {}}
+        data: Dict[str, Any] = {'project': {}}
         in_project = False
         in_dependencies = False
-        deps = []
+        deps: List[str] = []
 
         for line in content.split('\n'):
             line = line.strip()
@@ -350,11 +351,11 @@ class JavaScriptFrameworkDetector:
     def __init__(self, project_path: str):
         """Initialize JS framework detector."""
         self.project_path = Path(project_path).resolve()
-        self.frameworks_found = {}
+        self.frameworks_found: Dict[str, Any] = {}
 
-    def detect_frameworks(self) -> Dict[str, Dict]:
+    def detect_frameworks(self) -> Dict[str, Dict[str, Any]]:
         """Detect frameworks from package.json dependencies."""
-        frameworks = {}
+        frameworks: Dict[str, Any] = {}
 
         pkg_json = self.project_path / 'package.json'
         if not pkg_json.exists():
