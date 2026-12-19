@@ -45,7 +45,9 @@ jobs:
           fi
 
       - name: Create Pull Request for updates
-        if: steps.verify.outputs.changed == 'true'
+        # Only open a PR from pushes: pull_request runs check out a detached commit,
+        # where create-pull-request needs a base branch and fails.
+        if: github.event_name == 'push' && steps.verify.outputs.changed == 'true'
         uses: peter-evans/create-pull-request@v5
         with:
           commit-message: 'chore: regenerate braxis context files'

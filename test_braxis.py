@@ -171,7 +171,8 @@ class TestBraxisAnalyzer(unittest.TestCase):
             analyzer._scan_files()
             analyzer._detect_build_system()
 
-            self.assertIn("Python", analyzer.build_system)
+            # setup.py is detected as setuptools (v2.4 explicit signature detection)
+            self.assertEqual(analyzer.build_system, "setuptools")
 
     def test_detect_build_system_npm(self):
         """Test npm build system detection."""
@@ -191,7 +192,8 @@ class TestBraxisAnalyzer(unittest.TestCase):
             analyzer._scan_files()
             analyzer._detect_build_system()
 
-            self.assertEqual(analyzer.build_system, "Unknown")
+            # v2.4 reports "Not detected" rather than guessing
+            self.assertEqual(analyzer.build_system, "Not detected")
 
     def test_calculate_score(self):
         """Test score calculation."""
@@ -219,7 +221,8 @@ class TestBraxisAnalyzer(unittest.TestCase):
             content = analyzer.generate_agents_md()
 
             self.assertIn("AGENTS.md", content)
-            self.assertIn("Tech Stack", content)
+            self.assertIn("Project Overview", content)
+            self.assertIn("Primary Language", content)
 
     def test_generate_claude_md(self):
         """Test CLAUDE.md generation."""
@@ -254,10 +257,10 @@ class TestBraxisAnalyzer(unittest.TestCase):
             content = analyzer.generate_agentic_config()
 
             config = json.loads(content)
-            self.assertIn("name", config)
-            self.assertIn("language", config)
-            self.assertIn("agent_readiness_score", config)
-            self.assertIn("tier", config)
+            self.assertIn("project_name", config["metadata"])
+            self.assertEqual(config["project"]["primary_language"], "python")
+            self.assertIn("overall_score", config["ai_readiness"])
+            self.assertIn("tier", config["ai_readiness"])
 
     def test_analyze_full_workflow(self):
         """Test complete analysis workflow."""
