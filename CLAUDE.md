@@ -39,7 +39,7 @@ braxis history --trends
 
 ### Testing Workflow
 ```bash
-unittest
+pytest
 ```
 
 ### Code Quality

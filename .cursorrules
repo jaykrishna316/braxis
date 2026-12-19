@@ -19,7 +19,7 @@
 7. Max line length: 100 characters
 
 ### Testing
-1. Framework: unittest
+1. Framework: pytest
 2. Test file naming: `test_*.py` or `*_test.py`
 3. Test discovery: `pytest` finds and runs all tests
 4. Fixtures: Use pytest fixtures for setup/teardown

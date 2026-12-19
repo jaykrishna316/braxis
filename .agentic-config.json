@@ -3,7 +3,7 @@
     "project_name": "braxis",
     "description": "A Python project with setuptools",
     "generated_by": "Braxis",
-    "generated_at": "2026-10-09T13:14:07.200114",
+    "generated_at": "2026-12-19T06:53:29.669948",
     "schema_version": "1.0"
   },
   "project": {
@@ -27,7 +27,7 @@
       },
       "testing": {
         "score": 15,
-        "reason": "15 test files found"
+        "reason": "17 test files found"
       },
       "dependencies": {
         "score": 12,
@@ -65,7 +65,7 @@
       "language_version": "3.9+",
       "package_manager": "pip or uv",
       "key_tools": [
-        "unittest",
+        "pytest",
         "ruff",
         "mypy"
       ]
@@ -81,7 +81,13 @@
       "Utilities and helpers"
     ]
   },
-  "mcp_servers": [],
+  "mcp_servers": [
+    {
+      "name": "mcp-manifest",
+      "type": "config_file",
+      "config_file": "unknown"
+    }
+  ],
   "core_principles": [
     "Modularity - Code organized by functionality",
     "Testability - Comprehensive test coverage",
@@ -126,8 +132,8 @@
     }
   },
   "testing": {
-    "framework": "unittest",
-    "total_tests": 15,
+    "framework": "pytest",
+    "total_tests": 17,
     "pass_rate": 100,
     "run_command": "pytest"
   }

@@ -13,9 +13,9 @@ braxis is a Python project using setuptools.
 **Key Info:**
 - **Primary Language:** Python
 - **Build System:** setuptools
-- **Test Framework:** unittest
-- **Total Files:** 69
-- **Test Files:** 15
+- **Test Framework:** pytest
+- **Total Files:** 120
+- **Test Files:** 17
 - **AI Readiness Score:** 70/100 (AI-Native-Plus)
 
 ---
@@ -56,8 +56,32 @@ This is a machine learning or model training system.
 
 | Framework | Version | Detection Type |
 |-----------|---------|-----------------|
-| pytest | unknown | Direct import |
+| pytest | unknown | Wrapped/Re-exported |
 | unittest | unknown | Direct import |
+
+
+
+## Operational Constraints
+
+- ⚠️ Coverage gates are monotonic (never lower baseline)
+
+## Multi-Frontend / Distributed Awareness
+
+This project uses patterns: syncstate
+
+## Language-Specific Tools
+
+- **Logging**: loguru
+
+## Automated Enforcement Tests
+
+- `test_feature_10_coverage` - Auto-detects drift/violations
+- `test_feature_coverage` - Auto-detects drift/violations
+- `test_scenario_coverage_mapping` - Auto-detects drift/violations
+- `test_braxis_vs_semgrep_coverage` - Auto-detects drift/violations
+- `test_sync_requirement` - Auto-detects drift/violations
+- `test_sync_async_twin_detection` - Auto-detects drift/violations
+- `test_sync_requirement_detection` - Auto-detects drift/violations
 
 
 
@@ -69,7 +93,7 @@ This section provides architectural context and agent-understanding for the code
 
 - **Python:** >=3.8 (or applicable language version)
 - **Package Manager:** pip or uv
-- **Test Runner:** unittest
+- **Test Runner:** pytest
 
 
 
@@ -77,9 +101,10 @@ This section provides architectural context and agent-understanding for the code
 
 ```
 braxis/
-├── setup.py
+├── pyproject.toml
+├── Makefile
 ├── src/                  # Source code
-├── tests/                # Test suite (15 files)
+├── tests/                # Test suite (17 files)
 └── README.md             # Project documentation
 ```
 
@@ -87,8 +112,8 @@ braxis/
 
 #### Key Components
 - **Main Entry:** Standard layout
-- **Test Suite:** 15 test files
-- **Build Configuration:** setup.py
+- **Test Suite:** 17 test files
+- **Build Configuration:** pyproject.toml, Makefile
 
 #### Design Principles
 
@@ -102,6 +127,7 @@ braxis/
 
 | Directory | Purpose |
 |-----------|----------|
+| `src/` | Source code |
 | `tests/` | Test suite |
 
 
@@ -110,7 +136,7 @@ braxis/
 #### Initial Setup
 
 ```bash
-git clone https://github.com/YOUR_ORG/braxis.git
+git clone https://github.com/jaykrishna316/braxis
 cd braxis
 pip install -e .
 # or
@@ -145,8 +171,8 @@ mypy .                    # Type checking (if configured)
 
 ### Testing Strategy
 
-**Framework:** unittest
-**Test Files:** 15 found
+**Framework:** pytest
+**Test Files:** 17 found
 
 Before committing:
 1. Run the full test suite: `pytest`
